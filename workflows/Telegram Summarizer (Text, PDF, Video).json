@@ -1,0 +1,1282 @@
+{
+  "name": "Telegram Summarizer (Text, PDF, Video)",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "a98f71eb-911a-44d5-9783-831bfd23310a",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        192
+      ],
+      "webhookId": "5c5396d8-cfb1-4ea7-a7bd-c8794b63bf25",
+      "credentials": {
+        "telegramApi": {
+          "id": "8HbRjeKM8iuFwWeM",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "po1",
+              "name": "chat_id",
+              "type": "string",
+              "value": "={{ String($json.message.chat.id) }}"
+            },
+            {
+              "id": "po2",
+              "name": "message_id",
+              "type": "number",
+              "value": "={{ $json.message.message_id }}"
+            },
+            {
+              "id": "po3",
+              "name": "username",
+              "type": "string",
+              "value": "={{ $json.message.from.username || $json.message.from.first_name || \"\" }}"
+            },
+            {
+              "id": "po4",
+              "name": "raw_text",
+              "type": "string",
+              "value": "={{ $json.message.text || $json.message.caption || \"\" }}"
+            },
+            {
+              "id": "po5",
+              "name": "clean_text",
+              "type": "string",
+              "value": "={{ ($json.message.text || $json.message.caption || \"\").replace(/^[/](singkat|detail|poin|id|en)( |$)/i, \"\").replace(/^[/](singkat|detail|poin|id|en)( |$)/i, \"\").trim() }}"
+            },
+            {
+              "id": "po6",
+              "name": "style",
+              "type": "string",
+              "value": "={{ (() => { const t = $json.message.text || $json.message.caption || \"\"; return /[/]detail/i.test(t) ? \"detail\" : /[/]poin/i.test(t) ? \"poin\" : /[/]singkat/i.test(t) ? \"singkat\" : \"standar\"; })() }}"
+            },
+            {
+              "id": "po7",
+              "name": "style_instruction",
+              "type": "string",
+              "value": "={{ (() => { const t = $json.message.text || $json.message.caption || \"\"; return /[/]detail/i.test(t) ? \"Write a detailed summary: an overview, 7-10 key points and a short conclusion.\" : /[/]poin/i.test(t) ? \"Write only 5-7 concise bullet points.\" : /[/]singkat/i.test(t) ? \"Write a very short summary of at most 3 sentences.\" : \"Write a short overview followed by 3-7 key points.\"; })() }}"
+            },
+            {
+              "id": "po8",
+              "name": "language",
+              "type": "string",
+              "value": "={{ (() => { const t = $json.message.text || $json.message.caption || \"\"; return /[/]en( |$)/i.test(t) ? \"en\" : /[/]id( |$)/i.test(t) ? \"id\" : \"auto\"; })() }}"
+            },
+            {
+              "id": "po9",
+              "name": "language_instruction",
+              "type": "string",
+              "value": "={{ (() => { const t = $json.message.text || $json.message.caption || \"\"; return /[/]en( |$)/i.test(t) ? \"Write the summary in English.\" : /[/]id( |$)/i.test(t) ? \"Tulis ringkasan dalam Bahasa Indonesia.\" : \"Write the summary in the same language as the source (Indonesian if unclear).\"; })() }}"
+            },
+            {
+              "id": "po10",
+              "name": "input_type",
+              "type": "string",
+              "value": "={{ (() => { const m = $json.message; const t = m.text || m.caption || \"\"; return m.video ? \"video\" : m.document ? \"document\" : /(youtube[.]com|youtu[.]be)/.test(t) ? \"youtube\" : /https?:[/][/]/.test(t) ? \"web\" : t ? \"text\" : \"other\"; })() }}"
+            },
+            {
+              "id": "po11",
+              "name": "source",
+              "type": "string",
+              "value": "={{ (() => { const m = $json.message; if (m.video) return m.video.file_name || \"video\"; if (m.document) return m.document.file_name || \"document\"; return (m.text || m.caption || \"\").slice(0, 200); })() }}"
+            },
+            {
+              "id": "po12",
+              "name": "notice",
+              "type": "string",
+              "value": "={{ (() => { const m = $json.message; const t = m.text || \"\"; const big = (m.video && m.video.file_size > 20000000) || (m.document && m.document.file_size > 20000000); if (big) return \"File terlalu besar. Batas ukuran file dari Telegram untuk bot adalah 20 MB.\"; if (/^[/](start|help)/i.test(t)) return \"Bot Peringkas. Kirim teks, link artikel, link YouTube, PDF/dokumen teks, atau video (maks 20 MB).\\nGaya: /singkat /detail /poin\\nBahasa: /id /en\\nContoh: /detail /en https://contoh.com\\n/riwayat menampilkan 5 ringkasan terakhir.\"; return \"Format tidak didukung. Kirim teks, link, PDF/teks, atau video. Ketik /help untuk bantuan.\"; })() }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "39fbba11-4ce1-4af0-b61d-10934e122d1a",
+      "name": "Parse Options",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        272,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ /^[/](start|help)/i.test($json.raw_text) ? \"yes\" : \"\" }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    },
+                    "rightValue": ""
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Help"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ /^[/]riwayat/i.test($json.raw_text) ? \"yes\" : \"\" }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    },
+                    "rightValue": ""
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "History"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ ($json.message.video && $json.message.video.file_size > 20000000) || ($json.message.document && $json.message.document.file_size > 20000000) ? \"yes\" : \"\" }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    },
+                    "rightValue": ""
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Too large"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.message.video ? \"yes\" : \"\" }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    },
+                    "rightValue": ""
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Video"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.message.document && /pdf|text[/]plain/.test($json.message.document.mime_type || \"\") ? \"yes\" : \"\" }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    },
+                    "rightValue": ""
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Document"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ /(youtube[.]com|youtu[.]be)/.test($json.clean_text) ? \"yes\" : \"\" }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    },
+                    "rightValue": ""
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "YouTube link"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ /https?:[/][/]/.test($json.clean_text) ? \"yes\" : \"\" }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    },
+                    "rightValue": ""
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Web link"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.clean_text && !/^[/](?!(singkat|detail|poin|id|en)( |$))/i.test($json.raw_text) ? \"yes\" : \"\" }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    },
+                    "rightValue": ""
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Text"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Unsupported"
+        }
+      },
+      "id": "594124e2-7347-4d66-8ce6-ffc8db19abb6",
+      "name": "Route Request",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        896,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.notice }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "reply_to_message_id": "={{ $json.message_id }}"
+        }
+      },
+      "id": "d71f458f-ce3f-44aa-8ab5-c0235ea56abe",
+      "name": "Send Notice",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2000,
+        -400
+      ],
+      "webhookId": "6678d2d7-c33b-4ad7-b033-96e481df6a46",
+      "credentials": {
+        "telegramApi": {
+          "id": "8HbRjeKM8iuFwWeM",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "6byhVZe4FpZtiSsW"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $json.chat_id }}"
+            }
+          ]
+        },
+        "limit": 5,
+        "orderBy": true
+      },
+      "id": "b83c1731-1e7c-4fc6-9496-dc84b3e22ce0",
+      "name": "Get History",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        -64
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('Parse Options').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r.id);\nlet text = 'Belum ada riwayat ringkasan.';\nif (rows.length) {\n  text = 'Riwayat ringkasan terakhir:\\n\\n' + rows.map((r, n) => (n + 1) + '. [' + r.input_type + '] ' + (r.topic || '-') + '\\n' + String(r.summary).slice(0, 200) + '...').join('\\n\\n');\n}\nreturn [{ json: { chat_id: ctx.chat_id, message_id: ctx.message_id, text } }];"
+      },
+      "id": "af38d0c9-86ba-43b1-a4d1-27a68ea83281",
+      "name": "Format History",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1424,
+        -64
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "reply_to_message_id": "={{ $json.message_id }}"
+        }
+      },
+      "id": "714535ea-264f-4b69-b2c8-48c033e9bab1",
+      "name": "Send History",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1648,
+        -64
+      ],
+      "webhookId": "e3ea76c9-fc0c-4171-98b8-10cc5279e6a3",
+      "credentials": {
+        "telegramApi": {
+          "id": "8HbRjeKM8iuFwWeM",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.message.video.file_id }}",
+        "additionalFields": {}
+      },
+      "id": "72989d04-3d92-4819-a7ae-3d48bca39739",
+      "name": "Download Video",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1408,
+        448
+      ],
+      "webhookId": "28a270ed-fe53-415d-81f9-87949aba6b97",
+      "credentials": {
+        "telegramApi": {
+          "id": "8HbRjeKM8iuFwWeM",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash"
+        },
+        "text": "=Summarize this video. {{ $('Parse Options').item.json.style_instruction }} {{ $('Parse Options').item.json.language_instruction }}",
+        "inputType": "binary",
+        "options": {
+          "maxOutputTokens": 1500
+        }
+      },
+      "id": "79a75beb-4f04-4751-999b-81944934ae31",
+      "name": "Summarize Video",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1632,
+        448
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Oi8jUKMKNjOAxFQ3",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ns1",
+              "name": "summary",
+              "type": "string",
+              "value": "={{ $json.content.parts[0].text }}"
+            },
+            {
+              "id": "ns2",
+              "name": "chat_id",
+              "type": "string",
+              "value": "={{ $('Parse Options').item.json.chat_id }}"
+            },
+            {
+              "id": "ns3",
+              "name": "message_id",
+              "type": "number",
+              "value": "={{ $('Parse Options').item.json.message_id }}"
+            },
+            {
+              "id": "ns4",
+              "name": "username",
+              "type": "string",
+              "value": "={{ $('Parse Options').item.json.username }}"
+            },
+            {
+              "id": "ns5",
+              "name": "input_type",
+              "type": "string",
+              "value": "={{ $('Parse Options').item.json.input_type }}"
+            },
+            {
+              "id": "ns6",
+              "name": "source",
+              "type": "string",
+              "value": "={{ $('Parse Options').item.json.source }}"
+            },
+            {
+              "id": "ns7",
+              "name": "style",
+              "type": "string",
+              "value": "={{ $('Parse Options').item.json.style }}"
+            },
+            {
+              "id": "ns8",
+              "name": "language",
+              "type": "string",
+              "value": "={{ $('Parse Options').item.json.language }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "33806d50-0d09-48e9-be1c-175c335a3b93",
+      "name": "Normalize Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1840,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Read the summary below and return ONLY a JSON object, no other text, in this shape: {\"topic\": \"<topic of 2-4 words>\", \"keywords\": [\"k1\", \"k2\", \"k3\", \"k4\", \"k5\"]}. Use the same language as the summary.\n\n{{ $json.summary }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "maxOutputTokens": 2000
+        }
+      },
+      "id": "12ea9528-d718-4034-a70d-5a3be02e4d1e",
+      "name": "Classify Topic",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        2064,
+        592
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Oi8jUKMKNjOAxFQ3",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const prev = $('Normalize Summary').item.json;\nlet topic = 'Umum';\nlet keywords = '';\ntry {\n  const raw = String($json.content.parts[0].text);\n  const parsed = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));\n  topic = parsed.topic || topic;\n  keywords = (parsed.keywords || []).join(', ');\n} catch (e) {}\nreturn { json: { ...prev, topic, keywords } };"
+      },
+      "id": "11b272d0-1e9f-4c8c-96ee-f42c38f64357",
+      "name": "Parse Topic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2416,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "6byhVZe4FpZtiSsW"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $json.chat_id }}",
+            "username": "={{ $json.username }}",
+            "input_type": "={{ $json.input_type }}",
+            "source": "={{ $json.source }}",
+            "style": "={{ $json.style }}",
+            "language": "={{ $json.language }}",
+            "topic": "={{ $json.topic }}",
+            "keywords": "={{ $json.keywords }}",
+            "summary": "={{ $json.summary }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "username",
+              "displayName": "username",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "input_type",
+              "displayName": "input_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "style",
+              "displayName": "style",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "language",
+              "displayName": "language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "topic",
+              "displayName": "topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "keywords",
+              "displayName": "keywords",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "49a2e2f5-c7b1-43f1-97a4-88f51d3cf49f",
+      "name": "Save History",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.summary }}\n\nTopik: {{ $json.topic }}\nKata kunci: {{ $json.keywords }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "reply_to_message_id": "={{ $json.message_id }}"
+        }
+      },
+      "id": "a5f3094d-ae0d-4c8e-a548-8d06a2e3f571",
+      "name": "Send Summary",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2640,
+        176
+      ],
+      "webhookId": "47ed5506-1c5e-4d40-a2f4-1ccf0c17eff4",
+      "credentials": {
+        "telegramApi": {
+          "id": "8HbRjeKM8iuFwWeM",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.message.document.file_id }}",
+        "additionalFields": {}
+      },
+      "id": "6798db7f-53e7-4a6f-905a-aeeb46cb1bdd",
+      "name": "Download Document",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        800
+      ],
+      "webhookId": "efa73b09-ba70-48de-900c-f3c4aa0de197",
+      "credentials": {
+        "telegramApi": {
+          "id": "8HbRjeKM8iuFwWeM",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash"
+        },
+        "text": "=Summarize this document. {{ $('Parse Options').item.json.style_instruction }} {{ $('Parse Options').item.json.language_instruction }}",
+        "inputType": "binary",
+        "options": {
+          "maxOutputTokens": 1500
+        }
+      },
+      "id": "12947c1d-de8b-4252-843c-b2c731aebd11",
+      "name": "Summarize Document",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1424,
+        800
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Oi8jUKMKNjOAxFQ3",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash"
+        },
+        "text": "=Summarize this video. {{ $json.style_instruction }} {{ $json.language_instruction }}",
+        "videoUrls": "={{ $json.clean_text.match(/https?:[^ ]+/)[0] }}",
+        "options": {
+          "maxOutputTokens": 1500
+        }
+      },
+      "id": "e830c1de-d1d3-4f0f-9957-45cbf7b38a56",
+      "name": "Summarize YouTube Link",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1312,
+        1984
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Oi8jUKMKNjOAxFQ3",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.clean_text.match(/https?:[^ ]+/)[0] }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; SummarizerBot/1.0)"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "e9fa75f2-bd6a-4be8-82ce-13b414b43d0d",
+      "name": "Fetch Web Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1168,
+        2320
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const html = String($json.data || '');\nconst page_text = html\n  .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n  .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&nbsp;/g, ' ')\n  .replace(/\\s+/g, ' ')\n  .trim()\n  .slice(0, 30000);\nreturn { json: { page_text } };"
+      },
+      "id": "01fc6478-708c-46db-9536-dfd612c4ec44",
+      "name": "Clean Page Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1392,
+        2320
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Summarize the web page content below. {{ $('Parse Options').item.json.style_instruction }} {{ $('Parse Options').item.json.language_instruction }} If the content is empty or unreadable, say the page could not be read.\n\nURL: {{ $('Parse Options').item.json.clean_text }}\n\nPAGE CONTENT:\n{{ $json.page_text }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "maxOutputTokens": 1500
+        }
+      },
+      "id": "9a3ebc29-667c-42db-b7fe-1c91ac0080f0",
+      "name": "Summarize Web Link",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1456,
+        2592
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Oi8jUKMKNjOAxFQ3",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Summarize the following text. {{ $json.style_instruction }} {{ $json.language_instruction }}\n\n{{ $json.clean_text }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "maxOutputTokens": 1500
+        }
+      },
+      "id": "972f399c-ad67-4e2a-9b71-82da21c3115c",
+      "name": "Summarize Text",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1264,
+        1760
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Oi8jUKMKNjOAxFQ3",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Parse Options",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Options": {
+      "main": [
+        [
+          {
+            "node": "Route Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Request": {
+      "main": [
+        [
+          {
+            "node": "Send Notice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get History",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Notice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download Video",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download Document",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Summarize YouTube Link",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Web Page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Summarize Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get History": {
+      "main": [
+        [
+          {
+            "node": "Format History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format History": {
+      "main": [
+        [
+          {
+            "node": "Send History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Video": {
+      "main": [
+        [
+          {
+            "node": "Summarize Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Video": {
+      "main": [
+        [
+          {
+            "node": "Normalize Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Summary": {
+      "main": [
+        [
+          {
+            "node": "Classify Topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Topic": {
+      "main": [
+        [
+          {
+            "node": "Parse Topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Topic": {
+      "main": [
+        [
+          {
+            "node": "Save History",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Document": {
+      "main": [
+        [
+          {
+            "node": "Summarize Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Document": {
+      "main": [
+        [
+          {
+            "node": "Normalize Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize YouTube Link": {
+      "main": [
+        [
+          {
+            "node": "Normalize Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Web Page": {
+      "main": [
+        [
+          {
+            "node": "Clean Page Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean Page Text": {
+      "main": [
+        [
+          {
+            "node": "Summarize Web Link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Web Link": {
+      "main": [
+        [
+          {
+            "node": "Normalize Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Text": {
+      "main": [
+        [
+          {
+            "node": "Normalize Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "6350f0f8-4193-4d6a-9f04-face81e07328",
+  "meta": {
+    "instanceId": "49e84741b509f617908a0b66b9779e9e71cecd8292a87df9fac202ae0a85697b"
+  },
+  "nodeGroups": [
+    {
+      "id": "1477e3c8-240b-47c4-94de-ddca022e45e3",
+      "name": "Understand request",
+      "nodeIds": [
+        "39fbba11-4ce1-4af0-b61d-10934e122d1a",
+        "594124e2-7347-4d66-8ce6-ffc8db19abb6"
+      ],
+      "description": "Reads each Telegram message, detects style and language options, then routes it by type or command"
+    },
+    {
+      "id": "ef3688bb-d2e1-417a-ba80-60e69b873005",
+      "name": "Summarize video",
+      "nodeIds": [
+        "72989d04-3d92-4819-a7ae-3d48bca39739",
+        "79a75beb-4f04-4751-999b-81944934ae31"
+      ],
+      "description": "Takes a video sent in Telegram, downloads it and writes a summary in the chosen style"
+    },
+    {
+      "id": "635e853d-d4a3-43a0-81c7-1cc8c820de3c",
+      "name": "Summarize document",
+      "nodeIds": [
+        "6798db7f-53e7-4a6f-905a-aeeb46cb1bdd",
+        "12947c1d-de8b-4252-843c-b2c731aebd11"
+      ],
+      "description": "Takes a PDF or text file sent in Telegram, downloads it and writes a summary in the chosen style"
+    },
+    {
+      "id": "11ddf430-cb9c-497f-a541-a6b8000ff679",
+      "name": "Summarize web page",
+      "nodeIds": [
+        "e9fa75f2-bd6a-4be8-82ce-13b414b43d0d",
+        "01fc6478-708c-46db-9536-dfd612c4ec44",
+        "9a3ebc29-667c-42db-b7fe-1c91ac0080f0"
+      ],
+      "description": "Takes an article link, fetches the page, strips the HTML and writes a summary of its real content"
+    },
+    {
+      "id": "743e58ca-e3ce-4d5e-8a62-b0234d79baa5",
+      "name": "Show history",
+      "nodeIds": [
+        "b83c1731-1e7c-4fc6-9496-dc84b3e22ce0",
+        "af38d0c9-86ba-43b1-a4d1-27a68ea83281",
+        "714535ea-264f-4b69-b2c8-48c033e9bab1"
+      ],
+      "description": "Handles /riwayat: reads the last 5 summaries of this chat and sends them back"
+    },
+    {
+      "id": "4dbb540d-6e6b-49ec-b6c3-892da0fe2330",
+      "name": "Enrich, save and reply",
+      "nodeIds": [
+        "33806d50-0d09-48e9-be1c-175c335a3b93",
+        "12ea9528-d718-4034-a70d-5a3be02e4d1e",
+        "11b272d0-1e9f-4c8c-96ee-f42c38f64357",
+        "49a2e2f5-c7b1-43f1-97a4-88f51d3cf49f",
+        "a5f3094d-ae0d-4c8e-a548-8d06a2e3f571"
+      ],
+      "description": "Adds topic and keywords to each summary, stores it in history and replies in Telegram"
+    }
+  ],
+  "id": "1gmTEwzdKcGC1LMe",
+  "tags": []
+}
